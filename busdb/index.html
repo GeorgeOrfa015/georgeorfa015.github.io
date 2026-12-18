@@ -37,6 +37,9 @@
         .busOuterCont:hover{
             background: #333;
         }
+        .expanded:hover{
+            background: #222;
+        }
         .busInfoCondensed{
             display: grid;
             grid-template-columns: 12ch 6ch auto 30ch;
@@ -53,6 +56,16 @@
             font-weight: 600;
             font-size: 1.2em;
             border: 2px solid #000;
+        }
+        .licensePlate.retired{
+            background: linear-gradient(#ccc, #aaa);
+            box-shadow: inset 0 0 30px #533318;
+            color: #222;
+        }
+        .fleetNumber.retired{
+            box-shadow: inset 0 0 20px #412d1daa;
+            background: linear-gradient(hsl(240, 10%, 35%), hsl(240, 10%, 35%));
+            color: #ccc;
         }
         .fleetNumber{
             background: linear-gradient(hsl(240, 20%, 35%), hsl(240, 20%, 35%));
@@ -79,6 +92,7 @@
             font-weight: 600;
             font-size: 1em;
             align-items: center;
+            align-content: center;
             width: 2.5ch;
         }
         .vehicleType{
@@ -95,11 +109,12 @@
             border-radius: 0.5em;
             padding: 0.5em;
             gap: 0.5em;
-            grid-template-columns: 10ch 1fr;
-            text-align: center;
+            grid-template-columns: 10ch 3ch 30ch 0.1em 22ch 0.1em 20ch 0.1em auto 10ch 2ch;
             align-items: center;
+            text-align: left;
         }
         .seenAtDate{
+            text-align: center;
             font-family: "Chivo Mono";
         }
         .sightingCont .route{
@@ -107,6 +122,60 @@
             align-self: center;
             text-align: center;
             vertical-align: center;
+        }
+        .routeDescription{
+            text-align: left;
+        }
+        .separator{
+            width: 100%;
+            background: #555;
+            height: 100%;;
+        }
+        .location{
+            text-align: left;
+        }
+        img{
+            width: 10ch;
+            border-radius: 0.25em;;
+        }
+        .glass{
+            background: linear-gradient(#2b2b2b77, #15151577);
+            backdrop-filter: blur(7px);
+            border-radius: 1.5em;
+            box-shadow: inset 0 0 0.3em #fff3;
+        }
+        #imageCont{
+            display: none;
+            position: fixed;
+            z-index: 4;
+            top: 50%;
+            left: 50%;
+            transform: translate(-50%, -50%);
+            padding: 1em;
+            width: fit-content;
+            grid-template-columns: 1fr;
+            gap: 0.5em;
+            padding-bottom: none;
+        }
+        #imageCont > img {
+            width: auto;
+            height: auto;
+            max-width: 90vw;
+            max-height: 75vh;
+            border-radius: 0.75em;
+        }
+        #blak{
+            height: 100%;
+            width: 100%;
+            position: fixed;
+            background-color: #000b;
+            z-index: 0;
+            display: none;
+        }
+        .id{
+            color: #999;
+            text-align: right;
+            font-size: 0.75em;
         }
     </style>
 </head>
@@ -128,6 +197,10 @@
             </div>
         </div> -->
     </div>
+    <div id="imageCont" class="glass">
+        
+    </div>
+    <div id="blak"></div>
     <script>
         let colorDict = {
             L01: "#c42a19",
@@ -186,10 +259,16 @@
                 let licensePlate = document.createElement("div");
                 licensePlate.innerHTML = bus.plate.replace(" ", "-");
                 licensePlate.className = "licensePlate";
-
+                if (bus.status == "retired"){
+                    licensePlate.className = "licensePlate retired"
+                }
+                
                 let fleetNumber = document.createElement("div");
                 fleetNumber.innerHTML = bus.fleetNo || "---";
                 fleetNumber.className = "fleetNumber"
+                if (bus.status == "retired"){
+                    fleetNumber.className = "fleetNumber retired"
+                }
 
                 let routes = document.createElement("div");
                 routes.className = "routes";
@@ -222,6 +301,7 @@
             console.log(data);
             let cont = document.getElementById("busCont"+id);
             cont.setAttribute("onclick", "")
+            cont.className = "busOuterCont expanded"
             
             let newCont = document.createElement("div")
             newCont.className = "busInfoFull";
@@ -235,7 +315,7 @@
                 date.innerHTML = 'No Date';
                 let seenAtDate = new Date(sighting.seenAt);
                 if (seenAtDate.getTime() != 0) {
-                    if (('0'+(seenAtDate.getHours())).slice(-2) + ":" + ('0'+(seenAtDate.getMinutes())).slice(-2) == "02:00") {
+                    if (('0'+(seenAtDate.getHours())).slice(-2) + ":" + ('0'+(seenAtDate.getMinutes())).slice(-2) == "02:00" || ('0'+(seenAtDate.getHours())).slice(-2) + ":" + ('0'+(seenAtDate.getMinutes())).slice(-2) == "03:00") {
                         date.innerHTML = seenAtDate.getFullYear() + "-" + ('0'+(seenAtDate.getMonth()+1)).slice(-2) + "-" + ('0'+(seenAtDate.getDate())).slice(-2) + " --:--"
                     }else{
                         date.innerHTML = seenAtDate.getFullYear() + "-" + ('0'+(seenAtDate.getMonth()+1)).slice(-2) + "-" + ('0'+(seenAtDate.getDate())).slice(-2) + " " + ('0'+(seenAtDate.getHours())).slice(-2) + ":" + ('0'+(seenAtDate.getMinutes())).slice(-2)
@@ -244,14 +324,93 @@
 
                 let route = document.createElement("div")
                 route.className = "route"
-                route.innerHTML = sighting.route;
+                if (sighting.route == "E/Y" || !sighting.route) {
+                    sighting.route = "--"                    
+                }
+                route.innerHTML = "<span style='align-items: contents;'>" + sighting.route + "</span>";
                 route.style.background = colorDict["L"+sighting.route];
 
+                let routeDescription = document.createElement("span");
+                if (!sighting.from) sighting.from = " <span style='color: #999;'>(-)</span> "
+                if (!sighting.to) sighting.to = " <span style='color: #999;'>(-)</span> "
+                routeDescription.innerHTML = sighting.from + " - " + sighting.to
+                if (sighting.route == "--") {
+                    routeDescription.innerHTML = "Εκτός υπηρεσίας"
+                    routeDescription.style.color = "#999"
+                }
+                if(sighting.route == "50") {
+                    routeDescription.innerHTML = sighting.from
+                }
+                routeDescription.className = "routeDescription"
+
+                let separator = document.createElement("div")
+                separator.className = "separator";
+                let separator1 = document.createElement("div")
+                separator1.className = "separator";
+                let separator2 = document.createElement("div")
+                separator2.className = "separator";
+                
+                let location = document.createElement("span")
+                location.className = "location"
+                if (!sighting.location) sighting.location = "";
+                location.innerHTML = sighting.location;
+                
+                let notes = document.createElement("span")
+                notes.className = "notes"
+                if (!sighting.notes) sighting.notes = "";
+                notes.innerHTML = sighting.notes;
+                notes.style.gridColumn = "span 2";
+                
+                let ad = document.createElement("span")
+                ad.className = "ad"
+                if (!sighting.ad) sighting.ad = "";
+                if (!sighting.adType) sighting.adType = "";
+                ad.innerHTML = sighting.ad + "<br>" + sighting.adType;
+                if (sighting.ad == sighting.adType) ad.innerHTML = "<span style='color: #999;'>Χωρίς διαφήμιση</span>"
+
+
+                let idElement = document.createElement("span")
+                idElement.className = "id"
+                idElement.innerHTML = sighting.id
+                
                 sightingCont.appendChild(date)
                 sightingCont.appendChild(route)
+                sightingCont.appendChild(routeDescription)
+                sightingCont.appendChild(separator)
+                sightingCont.appendChild(location)
+                sightingCont.appendChild(separator1)
+                sightingCont.appendChild(ad)
+                sightingCont.appendChild(separator2)
+                if (sighting.images.length > 0) {
+                    notes.style.gridColumn = "span 1";
+                    sightingCont.appendChild(notes)
+                    sighting.images = [sighting.images[0]]
+                    sighting.images.forEach(image => {
+                        let imageElement = document.createElement("img")
+                        imageElement.src = "https://georgeorfa015.duckdns.org:5087"+image.url;
+                        imageElement.className = "image"
+                        imageElement.setAttribute("onclick", `showImage("${image.url}")`)
+                        sightingCont.appendChild(imageElement)
+                    })
+                }else{
+                    sightingCont.appendChild(notes)
+                }
+                sightingCont.appendChild(idElement)
                 newCont.appendChild(sightingCont)
             })
             cont.appendChild(newCont)
+        }
+
+        function showImage(url) {
+            console.log(url)
+            document.getElementById("imageCont").innerHTML = "<img src='https://georgeorfa015.duckdns.org:5087"+url+"'>"
+            document.getElementById("imageCont").style.display = "grid";
+            document.getElementById("blak").style.display = "block";
+            document.getElementById("blak").setAttribute("onclick", "hide()");
+        }
+        function hide() {
+            document.getElementById("blak").style.display = "none";
+            document.getElementById("imageCont").style.display = "none";
         }
         main();
     </script>
